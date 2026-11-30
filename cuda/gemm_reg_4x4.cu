@@ -1,8 +1,8 @@
-__global__ void gemm_reg_4x4_kernel(int m, int n, int k, const double *a, const double *b, double *c) {
-  __shared__ double at[32][32], bt[32][32];
+__global__ void gemm_reg_4x4_kernel(int m, int n, int k, const float *a, const float *b, float *c) {
+  __shared__ float at[32][32], bt[32][32];
   int tx = threadIdx.x, ty = threadIdx.y, tid = ty * 8 + tx;
   int row = blockIdx.y * 32 + ty * 4, col = blockIdx.x * 32 + tx * 4;
-  double s[4][4] = {{0}};
+  float s[4][4] = {{0}};
   for (int t = 0; t < (k + 31) / 32; ++t) {
     for (int x = tid; x < 1024; x += 64) {
       int r = x / 32, q = x % 32, ar = blockIdx.y * 32 + r;
@@ -29,7 +29,7 @@ __global__ void gemm_reg_4x4_kernel(int m, int n, int k, const double *a, const 
   }
 }
 
-void launch_reg_4x4(int m, int n, int k, const double *a, const double *b, double *c) {
+void launch_reg_4x4(int m, int n, int k, const float *a, const float *b, float *c) {
   dim3 block(8, 8), grid((n + 31) / 32, (m + 31) / 32);
   gemm_reg_4x4_kernel<<<grid, block>>>(m, n, k, a, b, c);
 }

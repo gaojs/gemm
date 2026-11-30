@@ -128,9 +128,9 @@ ncu --import /tmp/gemm_4090_reg2x2_n1024_detail.ncu-rep
 
 详细报告里先看 `SpeedOfLight`、`ComputeWorkloadAnalysis`、`MemoryWorkloadAnalysis`、`Occupancy`、`WarpStateStats`。重点验证：
 
-- GPU 运行时长与时钟是否稳定；FP64 计算管线是否接近瓶颈（查双精度指令及相关吞吐指标）；是否出现 tensor 指令，以及 cuBLAS 实际采用的算法。不要单凭 GFLOPS 推定它走了 FP64 Tensor Core。
-- DRAM/L2 带宽是否接近上限；低 occupancy、shared-memory bank conflict、warp 等待原因是否比 FP64 吞吐更值得优化。
-- 以相同矩阵尺寸比较 naive、tiled、reg 与 cuBLAS 的 GPU 时长和工作量；重点区分 FP64 算力上限、naive 的 L2 缓存复用、tiled 的共享内存同步成本和 reg 的寄存器/occupancy 影响。报告中的瓶颈提示是线索，不是自动证明；Nsight Compute 重放与采集会扰动时序，绝对性能应回到**未挂 profiler** 的多次重复测试。
+- GPU 运行时长与时钟是否稳定；FP32 计算管线或 L1/LSU 访存通路是否接近瓶颈（查单精度指令、LSU 与 L1/TEX 吞吐指标）；是否出现 tensor 指令，以及 cuBLAS 实际采用的算法。不要单凭 GFLOPS 推定它走了 Tensor Core。
+- DRAM/L2 带宽是否接近上限；低 occupancy、shared-memory bank conflict、warp 等待原因是否比 FP32 吞吐或访存指令更值得优化。
+- 以相同矩阵尺寸比较 naive、tiled、reg 与 cuBLAS 的 GPU 时长和工作量；重点区分 FP32 算力上限、L1/LSU 访存限制、naive 的 L2 缓存复用、tiled 的共享内存同步成本和 reg 的寄存器/occupancy 影响。报告中的瓶颈提示是线索，不是自动证明；Nsight Compute 重放与采集会扰动时序，绝对性能应回到**未挂 profiler** 的多次重复测试。
 
 如果出现 `ERR_NVGPUCTRPERM`，说明硬件计数器权限不足，需要管理员允许 profiling（例如配置 NVIDIA 驱动的 profiling 权限），不要误判为 CUDA kernel 错误；若出现设备或指标不支持，先确认这套 2022.4 工具能否支持 Ada（sm\_89），再考虑更新 Nsight 版本。`nsys` 时间线和 `ncu` 硬件计数器对权限的要求可能不同。
 

@@ -1,5 +1,7 @@
 # A100 SXM4 80GB 与 RTX 4090 D：性能规格及 DGEMM 实测对比
 
+> **说明：本文是切换到单精度（FP32）之前的历史对比，全部数据为 FP64（`double`，`cublasDgemm`）口径。** 当前项目代码已改为单精度（`float`，`cublasSgemm`），本文的实测数字**不能**与现在的 [gpu_results.m](../fig-gpu-4090/gpu_results.m) 直接比较；保留本文是为了记录 A100 与 4090 D 的 FP64 规格差异与历史结论。当前 FP32 结果见 [2性能优化GPU.md](2性能优化GPU.md)。
+
 ## 先说结论
 
 **A100 并非在所有任务上都比 RTX 4090 D 快；但本项目的** **`double`** **双精度矩阵乘法（FP64 DGEMM）是 A100 的强项。** RTX 4090 D 的单精度/低精度图形与 AI 算力很强，不能拿它的 FP32 Shader TFLOPS 去与 A100 的 FP64 DGEMM 比较。本项目固定 n=1024 时，A100 的 cuBLAS 约 **13,498 GFLOPS**，RTX 4090 D 约 **902 GFLOPS**，实测约 **15.0 倍**；这是两个环境中这项工作负载的结果，不是“所有程序 A100 都快 15 倍”。

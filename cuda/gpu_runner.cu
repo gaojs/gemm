@@ -18,7 +18,7 @@ GpuVersion version_tiled_32{"cuda-tiled-32", launch_tiled_32};
 GpuVersion version_reg_2x2{"cuda-reg-2x2", launch_reg_2x2};
 GpuVersion version_reg_4x4{"cuda-reg-4x4", launch_reg_4x4};
 GpuVersion version_reg_4x4_64{"cuda-reg-4x4-64", launch_reg_4x4_64};
-GpuVersion version_cublas{"cublas", launch_dgemm_cublas};
+GpuVersion version_cublas{"cublas", launch_sgemm_cublas};
 
 int main(int argc, char **argv) {
   int min_size = 64, max_size = 1280;
@@ -37,13 +37,13 @@ int main(int argc, char **argv) {
   CUBLAS_CHECK(cublasCreate(&benchmark_cublas_handle));
   run_cpu_version(min_size, max_size);
   run_gpu_version(version_naive, min_size, max_size);
+  run_gpu_version(version_naive_ilp4, min_size, max_size);
+  run_gpu_version(version_naive_1x2, min_size, max_size);
+  run_gpu_version(version_tiled_32, min_size, max_size);
+  run_gpu_version(version_reg_2x2, min_size, max_size);
+  run_gpu_version(version_reg_4x4, min_size, max_size);
+  run_gpu_version(version_reg_4x4_64, min_size, max_size);
   run_gpu_version(version_cublas, min_size, max_size);
-  // run_gpu_version(version_naive_ilp4, min_size, max_size);
-  // run_gpu_version(version_naive_1x2, min_size, max_size);
-  // run_gpu_version(version_tiled_32, min_size, max_size);
-  // run_gpu_version(version_reg_2x2, min_size, max_size);
-  // run_gpu_version(version_reg_4x4, min_size, max_size);
-  // run_gpu_version(version_reg_4x4_64, min_size, max_size);
   CUBLAS_CHECK(cublasDestroy(benchmark_cublas_handle));
   return 0;
 }

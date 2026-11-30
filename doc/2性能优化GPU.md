@@ -2,9 +2,9 @@
 
 ## 1. 优化目标与基线
 
-目标是在保证双精度矩阵乘法 `C = A × B` 正确的前提下，降低计算和数据传输的总耗时，提高端到端 GFLOPS。
+目标是在保证单精度（FP32）矩阵乘法 `C = A × B` 正确的前提下，降低计算和数据传输的总耗时，提高端到端 GFLOPS。
 
-CPU 基线是 `cuda/gemm_cpu.cu` 中的 `cpu-reference`，采用普通三重循环实现 GEMM。GPU 基线是 `cuda/gemm_naive.cu` 中的 `cuda-naive`：每个线程计算一个输出元素，沿 K 维逐项累加。`cublas-dgemm` 是 cuBLAS 库实现，用作对照，不是 GPU 基线；本项目没有使用 TensorRT。
+CPU 基线是 `cuda/gemm_cpu.cu` 中的 `cpu-reference`，采用普通三重循环实现 GEMM。GPU 基线是 `cuda/gemm_naive.cu` 中的 `cuda-naive`：每个线程计算一个输出元素，沿 K 维逐项累加。`cublas-sgemm` 是 cuBLAS 库实现，用作对照，不是 GPU 基线；本项目没有使用 TensorRT。此前该基准使用双精度（FP64），现已整体切换为单精度（FP32）。
 
 ## 2. 源码组织与性能分析
 
@@ -16,7 +16,7 @@ CPU 基线是 `cuda/gemm_cpu.cu` 中的 `cpu-reference`，采用普通三重循�
 | `cuda/common.cu` | 矩阵生成、误差检查、结果输出和公共计时流程实现 |
 | `cuda/gemm_cpu.cu` | CPU reference GEMM 实现 |
 | `cuda/gpu_runner.cu` | 主入口，依次运行 CPU、GPU 各版本和 cuBLAS |
-| `cuda/gemm_cublas.cu` | cuBLAS 双精度 GEMM 实现 |
+| `cuda/gemm_cublas.cu` | cuBLAS 单精度 GEMM 实现（`cublasSgemm`） |
 | `cuda/gemm_naive.cu` | GPU naive 基线 kernel |
 | `cuda/gemm_naive_ilp4.cu`、`cuda/gemm_naive_1x2.cu` | naive kernel 的优化实现 |
 | `cuda/gemm_tiled_32.cu` | 共享内存分块实现 |
@@ -73,7 +73,7 @@ ncu --import /tmp/gemm_naive_ncu.ncu-rep
 
 分析时依次检查：
 
-1. `SpeedOfLight` / `ComputeWorkloadAnalysis`：计算管线是否接近饱和，FP64 吞吐是否为限制；
+1. `SpeedOfLight` / `ComputeWorkloadAnalysis`：计算管线是否接近饱和，FP32 吞吐是否为限制；
 2. `MemoryWorkloadAnalysis`：DRAM、L2 吞吐和缓存命中，判断是否真是带宽受限；
 3. `Occupancy`：寄存器、共享内存是否限制活跃 warps；
 4. `WarpStateStats`：warp 等待来自依赖、访存还是同步；
@@ -163,20 +163,38 @@ LD_LIBRARY_PATH=/usr/lib64:/usr/local/cuda/targets/x86_64-linux/lib:${LD_LIBRARY
 
 ## 5. N=1024 实测结果
 
-以下结果来自 RTX 4090 D 的 [gpu_results.m](../fig-gpu-4090/gpu_results.m)，采用上述端到端计时口径。GFLOPS 越高越好；误差为相对 CPU 参考结果的最大绝对误差。
+以下结果来自 RTX 4090 D 的 [gpu_results.m](../fig-gpu-4090/gpu_results.m)，采用上述端到端计时口径。GFLOPS 越高越好；误差为相对 CPU 参考结果的最大绝对误差。此前的双精度（FP64）数据已整体替换为单精度（FP32）。
 
 | 顺序 | 版本 | GFLOPS | 相对 GPU naive | 最大绝对误差 |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | `cpu-reference` | 0.279678 | — | 0 |
-| 2 | `cuda-naive` | 461.917 | 1.000× | 3.55e-14 |
-| 3 | `cuda-naive-ilp4` | 459.575 | 0.995× | 9.95e-14 |
-| 4 | `cuda-naive-1x2` | 463.036 | 1.002× | 3.55e-14 |
-| 5 | `cuda-tiled-32` | 455.476 | 0.986× | 3.55e-14 |
-| 6 | `cuda-reg-2x2` | 464.389 | 1.005× | 3.55e-14 |
-| 7 | `cuda-reg-4x4` | 465.018 | **1.007×** | 3.55e-14 |
-| 8 | `cuda-reg-4x4-64` | 407.438 | 0.882× | 3.55e-14 |
-| 9 | `cublas-dgemm` | 412.719 | 0.894× | 3.55e-14 |
+| 1 | `cpu-reference` | 0.280 | — | 0 |
+| 2 | `cuda-naive` | 1061.562 | 1.000× | 1.53e-05 |
+| 3 | `cuda-naive-ilp4` | 1073.104 | 1.011× | 4.77e-05 |
+| 4 | `cuda-naive-1x2` | 1082.087 | 1.019× | 1.53e-05 |
+| 5 | `cuda-tiled-32` | 1118.065 | 1.053× | 1.53e-05 |
+| 6 | `cuda-reg-2x2` | 1270.215 | 1.197× | 1.53e-05 |
+| 7 | `cuda-reg-4x4` | 1161.296 | 1.094× | 1.53e-05 |
+| 8 | `cuda-reg-4x4-64` | 1247.528 | 1.175× | 1.53e-05 |
+| 9 | `cublas-sgemm` | 1299.086 | **1.224×** | 5.15e-05 |
 
-本次端到端测试中，`cuda-reg-4x4` 最快，比 GPU naive 快约 0.7%。CPU reference 的 GFLOPS 明显低于 GPU，但它是普通三重循环版本，不代表 CPU AVX2 优化版本的性能。
+端到端口径下各版本都只有 1.06～1.30 TFLOPS，差异也被压平：每次测试都重新 `cudaMalloc`、H2D、D2H 并 `cudaFree`，分配与拷贝时间远大于 kernel 本身（见第 3 篇分析中的 nsys 汇总）。要看优化本身的收益，必须去掉这些开销，只看 kernel 时间。
+
+用 Nsight Systems 的 `cuda_gpu_kern_sum` 取得各版本 kernel-only 时间（N=1024，预热 1 次后正式 5 次，共 6 次的平均值）后，优化阶梯才清晰可见：
+
+| 版本 | kernel 时间 | 等效 GFLOPS | 相对 naive |
+| --- | ---: | ---: | ---: |
+| `cuda-naive` | 483.4 µs | 4.44 | 1.00× |
+| `cuda-naive-ilp4` | 483.2 µs | 4.44 | 1.00× |
+| `cuda-naive-1x2` | 367.3 µs | 5.85 | 1.32× |
+| `cuda-tiled-32` | 379.8 µs | 5.65 | 1.27× |
+| `cuda-reg-2x2` | 132.7 µs | 16.19 | 3.64× |
+| `cuda-reg-4x4` | 114.5 µs | 18.76 | 4.22× |
+| `cuda-reg-4x4-64` | 131.0 µs | 16.39 | 3.69× |
+| `cublas-sgemm` | 69.7 µs | 30.79 | 6.93× |
+
+单精度下 naive 不再受 FP64 计算管线限制，而是受 L1/LSU 访存限制（详见 [3性能分析GPU.md](3性能分析GPU.md)）。这正是寄存器分块收益变大的原因：`cuda-reg-4x4` 把 kernel 从 4.44 提升到 18.76 TFLOPS（约 4.2×），cuBLAS 达到 30.79 TFLOPS（约 6.9×）。end-to-end 与 kernel-only 的差别说明：优化 kernel 后，若要继续提高端到端吞吐，下一步应减少显存分配与拷贝，而不是继续压 kernel。
+
+CPU reference 的 GFLOPS 明显低于 GPU，但它是普通三重循环版本，不代表 CPU AVX2 优化版本的性能。
+
 
 

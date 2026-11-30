@@ -2,7 +2,7 @@
 
 ## 1. 分析对象与环境
 
-分析对象为 `cuda/gemm_naive.cu` 中的 `gemm_naive_kernel`，计算双精度方阵 GEMM：`C = A × B`。线程块为 `16×16`，每个线程计算一个输出元素，并沿 K 维逐项累加。测试规模为 `N=1024`。
+分析对象为 `cuda/gemm_naive.cu` 中的 `gemm_naive_kernel`，计算单精度（FP32）方阵 GEMM：`C = A × B`。线程块为 `16×16`，每个线程计算一个输出元素，并沿 K 维逐项累加。测试规模为 `N=1024`。
 
 | 项目 | 环境/配置 |
 | --- | --- |
@@ -23,7 +23,7 @@
 | `reg-2x2` | `(16,16,1)` | `((n+31)/32,(m+31)/32,1)` | 2×2 个输出元素 |
 | `reg-4x4` | `(8,8,1)` | `((n+31)/32,(m+31)/32,1)` | 4×4 个输出元素 |
 | `reg-4x4-64` | `(16,16,1)` | `((n+63)/64,(m+63)/64,1)` | 4×4 个输出元素，覆盖 64×64 tile |
-| `cublas-dgemm` | 由 cuBLAS 决定 | 由 cuBLAS 内部决定 | 不能用本项目 kernel 配置描述 |
+| `cublas-sgemm` | 由 cuBLAS 决定 | 由 cuBLAS 内部决定 | 不能用本项目 kernel 配置描述 |
 
 ## 2. 编译被分析程序
 
@@ -64,13 +64,13 @@ Nsight Systems 2024.6 使用的 report 名为 `cuda_api_sum`、`cuda_gpu_kern_su
 
 | API | 调用次数 | 总耗时 |
 | --- | ---: | ---: |
-| `cudaFree` | 148 | 140.070 ms |
-| `cudaMemcpy` | 144 | 133.709 ms |
-| `cudaDeviceSynchronize` | 100 | 99.895 ms |
-| `cudaMalloc` | 147 | 18.050 ms |
-| `cudaLaunchKernel` | 42 | 2.737 ms |
+| `cudaFree` | 148 | 234.260 ms |
+| `cudaMemcpy` | 144 | 65.062 ms |
+| `cudaMalloc` | 147 | 23.828 ms |
+| `cudaDeviceSynchronize` | 100 | 14.291 ms |
+| `cudaLaunchKernel` | 48 | 1.717 ms |
 
-GPU kernel 汇总中 `gemm_naive_kernel` 共 6 次启动（预热 1 次、正式计时 5 次），总 GPU 时间 `11.646 ms`，平均约 `1.941 ms/次`。GPU 内存拷贝汇总是全程序范围：H2D 96 次、总 `56.698 ms`；D2H 48 次、总 `44.991 ms`。由于每个版本每轮都分配、复制并释放显存，端到端耗时不能简单等同于 kernel 时间；需要在时间线上按 kernel 名称及相邻 memcpy 活动识别目标启动。
+GPU kernel 汇总中 `gemm_naive_kernel` 共 6 次启动（预热 1 次、正式计时 5 次），总 GPU 时间 `2.900 ms`，平均约 `483.4 µs/次`，等效约 `4.44 TFLOPS`。GPU 内存拷贝汇总是全程序范围：H2D 96 次、总 `27.089 ms`；D2H 48 次、总 `11.743 ms`；`memset` 6 次、几乎可忽略。由于每个版本每轮都分配、复制并释放显存，端到端耗时不能简单等同于 kernel 时间；`cudaFree`、`cudaMemcpy` 两项合计已远超 kernel 时间，说明端到端被分配与拷贝主导。需要在时间线上按 kernel 名称及相邻 memcpy 活动识别目标启动。
 
 ### 判读方法
 
@@ -113,19 +113,25 @@ ncu --import ./gemm_naive_compute.ncu-rep
 
 | 指标 | 实测值 | 解读 |
 | --- | ---: | --- |
-| Compute (SM) Throughput | 96.30% | SM 计算管线利用率高 |
-| DRAM Throughput | 0.80% | kernel 期间 DRAM 吞吐占峰值比例很低，不像是 DRAM 带宽瓶颈 |
-| L2 Cache Throughput | 13.74% | L2 未接近饱和 |
-| Memory Throughput | 24.11% | 综合内存吞吐不是主要饱和项 |
-| Achieved Occupancy | 94.56% | 实际活跃 warp 占比较高 |
+| Compute (SM) Throughput | 97.18% | SM 侧有一条流水线接近饱和 |
+| Memory Throughput | 97.18% | 综合内存吞吐同样接近饱和 |
+| DRAM Throughput | 1.60% | kernel 期间 DRAM 吞吐占峰值比例很低，不是 DRAM 带宽瓶颈 |
+| L1/TEX Cache Throughput | 97.82% | L1/TEX 已接近饱和，是最可能的瓶颈 |
+| L2 Cache Throughput | 32.44% | L2 未接近饱和 |
+| Achieved Occupancy | 93.35% | 实际活跃 warp 占比较高 |
 | Registers Per Thread | 40 | 寄存器使用量；报告的寄存器资源限制每 SM 可驻留 block 数为 6 |
-| Duration | 2.15 ms | NCU 单次采样下的 kernel 时长，受 profiler 和 replay 影响 |
-| FP64 pipeline utilization | 97.7% | ComputeWorkloadAnalysis 判定 FP64 是最高利用率的计算管线 |
+| Duration | 0.534 ms | NCU 单次采样下的 kernel 时长，受 profiler 和 replay 影响 |
+| FP32 FMA pipeline utilization | 12.63% | FP32 计算管线利用率低，说明并非算力受限 |
+| FP64 pipeline utilization | 0% | 已切换单精度，不使用 FP64 管线 |
+| LSU pipeline utilization | 97.87% | 访存指令发射管线饱和，是真正的限制项 |
+| IPC / Issue Slots Busy | 1.14 / 28.51% | 指令发射不饱满，等待主要来自访存 |
+| SM Busy | 32.64% | SM 大部分时间在等待 |
+| L1 / L2 命中率 | 87.70% / 98.51% | 缓存命中较高，但重复加载的指令量依然压满 L1/LSU |
 
 ### 分析结论
 
-对该朴素 GEMM，在 RTX 4090 D、N=1024 的此配置下，NCU 指标显示主要限制来自 FP64 计算管线，而非显存带宽：SM/FP64 利用率高，DRAM 吞吐较低。占用率也较高，因此单纯提高 occupancy 的空间有限。可据此把后续优化重点放在提高每次加载数据的复用、减少重复访存/指令及改善计算吞吐；是否有效，必须通过同一设备上未挂 profiler 的正式基准验证。
+对该朴素 GEMM，在 RTX 4090 D、N=1024 的此配置下，NCU 指标显示主要限制来自 L1/LSU 访存通路，而非 DRAM 带宽、也不是 FP32 算力：L1/TEX 吞吐 97.82%、LSU 流水线 97.87%，而 FP32 FMA 流水线仅 12.63%、DRAM 吞吐仅 1.60%。`Compute (SM) Throughput 97.18%` 是被驶入饱和的 LSU 侧拉高的，不能理解为 FP32 计算受限。占用率已经较高，单纯提高 occupancy 的空间有限。可据此把后续优化重点放在提高每次加载数据的复用、减少重复访存/指令（如寄存器分块、共享内存分块），是否有效，必须通过同一设备上未挂 profiler 的正式基准验证。
 
 ## 5. 性能数字的使用边界
 
-一次未挂 profiler 的 runner 测试中，N=1024 的 `cuda-naive` 端到端结果为约 `419.94 GFLOPS`，最大绝对误差为 `3.55e-14`。该计时包含显存分配、H2D、kernel、D2H 和释放；它不是 kernel-only GFLOPS。Nsight 运行期间程序输出的 GFLOPS 会受采集与 replay 显著干扰，不作为性能结论。Nsight Systems 的 kernel 汇总时间和 NCU 的单 kernel duration 也不能与端到端 GFLOPS 混为一谈。
+一次未挂 profiler 的 runner 测试中，N=1024 的 `cuda-naive` 端到端结果为约 `1061.56 GFLOPS`，最大绝对误差为 `1.53e-05`。该计时包含显存分配、H2D、kernel、D2H 和释放；它不是 kernel-only GFLOPS。从 nsys 汇总推算，同一 kernel 的 kernel-only 吞吐约为 `4.44 TFLOPS`，端到端数字被分配与拷贝大幅稀释。Nsight 运行期间程序输出的 GFLOPS 会受采集与 replay 显著干扰，不作为性能结论。Nsight Systems 的 kernel 汇总时间和 NCU 的单 kernel duration 也不能与端到端 GFLOPS 混为一谈。

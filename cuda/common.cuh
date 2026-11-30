@@ -22,7 +22,7 @@
   } \
 } while (0)
 
-using LaunchFn = void (*)(int, int, int, const double *, const double *, double *);
+using LaunchFn = void (*)(int, int, int, const float *, const float *, float *);
 
 struct GpuVersion {
   const char *name;
@@ -31,9 +31,9 @@ struct GpuVersion {
 
 extern cublasHandle_t benchmark_cublas_handle;
 
-void gemm(int m, int n, int k, const double *a, const double *b, double *c);
-void fill_matrix(double *x, int count, unsigned int seed);
-double max_diff(const double *x, const double *y, int count);
+void gemm(int m, int n, int k, const float *a, const float *b, float *c);
+void fill_matrix(float *x, int count, unsigned int seed);
+double max_diff(const float *x, const float *y, int count);
 void print_result_header(const char *version);
 void print_result_row(int n, double gflops, double error);
 void print_result_footer();

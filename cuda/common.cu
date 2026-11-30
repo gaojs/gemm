@@ -4,17 +4,17 @@
 #include <cstring>
 #include <vector>
 
-void fill_matrix(double *x, int count, unsigned int seed) {
+void fill_matrix(float *x, int count, unsigned int seed) {
   for (int i = 0; i < count; ++i) {
     seed = 1664525u * seed + 1013904223u;
-    x[i] = ((double)(seed & 0xffffu) / 32767.5) - 1.0;
+    x[i] = (float)(((double)(seed & 0xffffu) / 32767.5) - 1.0);
   }
 }
 
-double max_diff(const double *x, const double *y, int count) {
+double max_diff(const float *x, const float *y, int count) {
   double result = 0.0;
   for (int i = 0; i < count; ++i) {
-    result = fmax(result, fabs(x[i] - y[i]));
+    result = fmax(result, (double)fabs((double)(x[i] - y[i])));
   }
   return result;
 }
@@ -39,11 +39,11 @@ double elapsed_seconds(const std::chrono::steady_clock::time_point &start) {
 void run_gpu_version(const GpuVersion &version, int min_size, int max_size) {
   print_result_header(version.name);
   for (int n = min_size; n <= max_size; n += 64) {
-    size_t bytes = (size_t)n * n * sizeof(double);
-    std::vector<double> a((size_t)n * n), b((size_t)n * n), ref((size_t)n * n), out((size_t)n * n);
+    size_t bytes = (size_t)n * n * sizeof(float);
+    std::vector<float> a((size_t)n * n), b((size_t)n * n), ref((size_t)n * n), out((size_t)n * n);
     fill_matrix(a.data(), n * n, 17u + n);
     fill_matrix(b.data(), n * n, 31u + n);
-    double *da = nullptr, *db = nullptr, *dc = nullptr;
+    float *da = nullptr, *db = nullptr, *dc = nullptr;
     CUDA_CHECK(cudaMalloc(&da, bytes));
     CUDA_CHECK(cudaMalloc(&db, bytes));
     CUDA_CHECK(cudaMalloc(&dc, bytes));
