@@ -11,15 +11,15 @@
 #define min( i, j ) ( (i)<(j) ? (i): (j) )
 
 /* Routine for computing C = A * B + C */
-void AddDot4x4( int k, double *a, int lda,  double *b, int ldb, double *c, int ldc );
-void InnerKernel( int m, int n, int k, double *a, int lda, 
-    double *b, int ldb, double *c, int ldc, int first_time );
-void PackMatrixA( int, double *, int, double * );
-void PackMatrixB( int, double *, int, double * );
+void AddDot4x4( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc );
+void InnerKernel( int m, int n, int k, float *a, int lda, 
+    float *b, int ldb, float *c, int ldc, int first_time );
+void PackMatrixA( int, float *, int, float * );
+void PackMatrixB( int, float *, int, float * );
 
-void MY_MMult( int m, int n, int k, double *a, int lda, 
-                                    double *b, int ldb,
-                                    double *c, int ldc )
+void MY_MMult( int m, int n, int k, float *a, int lda, 
+                                    float *b, int ldb,
+                                    float *c, int ldc )
 {
   /* This time, we compute a m x nc block of C by a call to the InnerKernel */
   for (int p=0; p<k; p+=kc ){
@@ -31,12 +31,12 @@ void MY_MMult( int m, int n, int k, double *a, int lda,
   }
 }
 
-void InnerKernel( int m, int n, int k, double *a, int lda, 
-                                       double *b, int ldb,
-                                       double *c, int ldc, int first_time )
+void InnerKernel( int m, int n, int k, float *a, int lda, 
+                                       float *b, int ldb,
+                                       float *c, int ldc, int first_time )
 {
-  static double packedA[ ma * kc ];
-  double packedB[ k * n ];
+  static float packedA[ ma * kc ];
+  float packedB[ k * n ];
   for (int i=0; i<m; i+=4 ){ /* Loop over the rows of C */  
     if(first_time)
       PackMatrixA( k, &A( i, 0 ), lda, &packedA[ i*k ] );
@@ -50,9 +50,9 @@ void InnerKernel( int m, int n, int k, double *a, int lda,
   }
 }
 
-void PackMatrixA( int k, double *a, int lda, double *a_to )
+void PackMatrixA( int k, float *a, int lda, float *a_to )
 {
-  double 
+  float
     *a_0i_pntr = &A( 0, 0 ), *a_1i_pntr = &A( 1, 0 ),
     *a_2i_pntr = &A( 2, 0 ), *a_3i_pntr = &A( 3, 0 );
 
@@ -64,10 +64,10 @@ void PackMatrixA( int k, double *a, int lda, double *a_to )
   }
 }
 
-void PackMatrixB( int k, double *b, int ldb, double *b_to )
+void PackMatrixB( int k, float *b, int ldb, float *b_to )
 {
   for(int i=0; i<k; i++){  /* loop over rows of B */
-    double *b_ji_pntr = &B( i, 0 );
+    float *b_ji_pntr = &B( i, 0 );
 
     *b_to     = *b_ji_pntr;
     *(b_to+1) = *(b_ji_pntr+1);
@@ -82,36 +82,36 @@ void PackMatrixB( int k, double *b, int ldb, double *b_to )
 
 typedef union
 {
-  __m128d v;
-  double d[2];
+  __m128 v;
+  float d[2];
 } v2df_t;
 
 typedef union 
 {
-  __m256d v;
-  double d[4];
+  __m256 v;
+  float d[4];
 } v4df_t; 
 
-void AddDot4x4( int k, double *a, int lda,  double *b, int ldb, double *c, int ldc )
+void AddDot4x4( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
   v4df_t
     c_00_c_03_vreg, c_10_c_13_vreg, c_20_c_23_vreg, c_30_c_33_vreg,
     b_p0_b_p3_vreg,
     a_0p_vreg, a_1p_vreg, a_2p_vreg, a_3p_vreg; 
 
-  c_00_c_03_vreg.v = _mm256_setzero_pd();   
-  c_10_c_13_vreg.v = _mm256_setzero_pd();
-  c_20_c_23_vreg.v = _mm256_setzero_pd(); 
-  c_30_c_33_vreg.v = _mm256_setzero_pd(); 
+  c_00_c_03_vreg.v = _mm256_setzero_ps();   
+  c_10_c_13_vreg.v = _mm256_setzero_ps();
+  c_20_c_23_vreg.v = _mm256_setzero_ps(); 
+  c_30_c_33_vreg.v = _mm256_setzero_ps(); 
 
   for (int p=0; p<k; p++ ){
-    b_p0_b_p3_vreg.v = _mm256_loadu_pd( (double *) b );
+    b_p0_b_p3_vreg.v = _mm256_loadu_ps( (float *) b );
     b+=4;
 
-    a_0p_vreg.v = _mm256_broadcast_sd( (double *) a );   /* load and duplicate */
-    a_1p_vreg.v = _mm256_broadcast_sd( (double *) (a+1));   /* load and duplicate */
-    a_2p_vreg.v = _mm256_broadcast_sd( (double *) (a+2) );   /* load and duplicate */
-    a_3p_vreg.v = _mm256_broadcast_sd( (double *) (a+3) );   /* load and duplicate */
+    a_0p_vreg.v = _mm256_set1_ps(*(float *)a );   /* load and duplicate */
+    a_1p_vreg.v = _mm256_set1_ps(*(float *)(a+1));   /* load and duplicate */
+    a_2p_vreg.v = _mm256_set1_ps(*(float *)(a+2) );   /* load and duplicate */
+    a_3p_vreg.v = _mm256_set1_ps(*(float *)(a+3) );   /* load and duplicate */
     a+=4;
 
     c_00_c_03_vreg.v += a_0p_vreg.v * b_p0_b_p3_vreg.v;

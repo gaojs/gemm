@@ -13,15 +13,15 @@
 
 #define min( i, j ) ( (i)<(j) ? (i): (j) )
 
-void AddDot4x32( int k, double *a, int lda,  double *b, int ldb, double *c, int ldc );
-void InnerKernel( int m, int n, int k, double *a, int lda, 
-    double *b, int ldb, double *c, int ldc, int first_time );
-void PackMatrixA( int, double *, int, double * );
-void PackMatrixB( int, double *, int, double * );
+void AddDot4x32( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc );
+void InnerKernel( int m, int n, int k, float *a, int lda, 
+    float *b, int ldb, float *c, int ldc, int first_time );
+void PackMatrixA( int, float *, int, float * );
+void PackMatrixB( int, float *, int, float * );
 
-void MY_MMult( int m, int n, int k, double *a, int lda, 
-                                    double *b, int ldb,
-                                    double *c, int ldc )
+void MY_MMult( int m, int n, int k, float *a, int lda, 
+                                    float *b, int ldb,
+                                    float *c, int ldc )
 {
   for (int p=0; p<k; p+=kc ){
     int kb = min( k-p, kc );
@@ -32,23 +32,23 @@ void MY_MMult( int m, int n, int k, double *a, int lda,
   }
 }
 
-void InnerKernel( int m, int n, int k, double *a, int lda, 
-                                       double *b, int ldb,
-                                       double *c, int ldc, int first_time )
+void InnerKernel( int m, int n, int k, float *a, int lda, 
+                                       float *b, int ldb,
+                                       float *c, int ldc, int first_time )
 {
-  static double *packedA = NULL;
+  static float *packedA = NULL;
   static int max_packedA_size = 0;
 
   if (first_time) {
-    int required_size = m * k * sizeof(double);
+    int required_size = m * k * sizeof(float);
     if (packedA == NULL || required_size > max_packedA_size) {
       if (packedA != NULL) free(packedA);
-      packedA = (double*)aligned_alloc(64, required_size);
+      packedA = (float*)aligned_alloc(64, required_size);
       max_packedA_size = required_size;
     }
   }
 
-  double *packedB = (double*)aligned_alloc(64, k * n * sizeof(double));
+  float *packedB = (float*)aligned_alloc(64, k * n * sizeof(float));
   for (int i=0; i<m; i+=4 ){
     if(first_time)
       PackMatrixA( k, &A( i, 0 ), lda, &packedA[ i*k ] );
@@ -61,9 +61,9 @@ void InnerKernel( int m, int n, int k, double *a, int lda,
   free(packedB);
 }
 
-void PackMatrixA( int k, double *a, int lda, double *a_to )
+void PackMatrixA( int k, float *a, int lda, float *a_to )
 {
-  double 
+  float
     *a_0i_pntr = &A( 0, 0 ), *a_1i_pntr = &A( 1, 0 ),
     *a_2i_pntr = &A( 2, 0 ), *a_3i_pntr = &A( 3, 0 );
 
@@ -75,25 +75,25 @@ void PackMatrixA( int k, double *a, int lda, double *a_to )
   }
 }
 
-void PackMatrixB( int k, double *b, int ldb, double *b_to )
+void PackMatrixB( int k, float *b, int ldb, float *b_to )
 {
   for(int i=0; i<k; i++){
-    double *b_ji_pntr = &B( i , 0 );
-    _mm512_store_pd(b_to, _mm512_loadu_pd(b_ji_pntr));
-    _mm512_store_pd(b_to+8, _mm512_loadu_pd(b_ji_pntr+8));
-    _mm512_store_pd(b_to+16, _mm512_loadu_pd(b_ji_pntr+16));
-    _mm512_store_pd(b_to+24, _mm512_loadu_pd(b_ji_pntr+24));
+    float *b_ji_pntr = &B( i , 0 );
+    _mm512_store_ps(b_to, _mm512_loadu_ps(b_ji_pntr));
+    _mm512_store_ps(b_to+8, _mm512_loadu_ps(b_ji_pntr+8));
+    _mm512_store_ps(b_to+16, _mm512_loadu_ps(b_ji_pntr+16));
+    _mm512_store_ps(b_to+24, _mm512_loadu_ps(b_ji_pntr+24));
     b_to += 32;
   }
 }
 
 typedef union
 {
-  __m512d v;
-  double d[8];
+  __m512 v;
+  float d[8];
 } v8df_t;
 
-void AddDot4x32( int k, double *a, int lda,  double *b, int ldb, double *c, int ldc )
+void AddDot4x32( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
   v8df_t
     c0000_0007, c0008_0015, c0016_0023, c0024_0031,
@@ -103,58 +103,58 @@ void AddDot4x32( int k, double *a, int lda,  double *b, int ldb, double *c, int 
     b0x_7x, b8x_15x, b16x_23x, b24x_31x,
     ax0, ax1, ax2, ax3;
 
-  c0000_0007.v = _mm512_setzero_pd();   
-  c0008_0015.v = _mm512_setzero_pd();
-  c0016_0023.v = _mm512_setzero_pd(); 
-  c0024_0031.v = _mm512_setzero_pd(); 
+  c0000_0007.v = _mm512_setzero_ps();   
+  c0008_0015.v = _mm512_setzero_ps();
+  c0016_0023.v = _mm512_setzero_ps(); 
+  c0024_0031.v = _mm512_setzero_ps(); 
 
-  c0100_0107.v = _mm512_setzero_pd();   
-  c0108_0115.v = _mm512_setzero_pd();
-  c0116_0123.v = _mm512_setzero_pd(); 
-  c0124_0131.v = _mm512_setzero_pd(); 
+  c0100_0107.v = _mm512_setzero_ps();   
+  c0108_0115.v = _mm512_setzero_ps();
+  c0116_0123.v = _mm512_setzero_ps(); 
+  c0124_0131.v = _mm512_setzero_ps(); 
 
-  c0200_0207.v = _mm512_setzero_pd();   
-  c0208_0215.v = _mm512_setzero_pd();
-  c0216_0223.v = _mm512_setzero_pd(); 
-  c0224_0231.v = _mm512_setzero_pd(); 
+  c0200_0207.v = _mm512_setzero_ps();   
+  c0208_0215.v = _mm512_setzero_ps();
+  c0216_0223.v = _mm512_setzero_ps(); 
+  c0224_0231.v = _mm512_setzero_ps(); 
 
-  c0300_0307.v = _mm512_setzero_pd();   
-  c0308_0315.v = _mm512_setzero_pd();
-  c0316_0323.v = _mm512_setzero_pd(); 
-  c0324_0331.v = _mm512_setzero_pd(); 
+  c0300_0307.v = _mm512_setzero_ps();   
+  c0308_0315.v = _mm512_setzero_ps();
+  c0316_0323.v = _mm512_setzero_ps(); 
+  c0324_0331.v = _mm512_setzero_ps(); 
 
   for (int p=0; p<k; p++ ){
-    ax0.v = _mm512_broadcastsd_pd(_mm_load_sd(a));
-    ax1.v = _mm512_broadcastsd_pd(_mm_load_sd(a+1));
-    ax2.v = _mm512_broadcastsd_pd(_mm_load_sd(a+2));
-    ax3.v = _mm512_broadcastsd_pd(_mm_load_sd(a+3));
+    ax0.v = _mm512_broadcastsd_ps(_mm_load_sd(a));
+    ax1.v = _mm512_broadcastsd_ps(_mm_load_sd(a+1));
+    ax2.v = _mm512_broadcastsd_ps(_mm_load_sd(a+2));
+    ax3.v = _mm512_broadcastsd_ps(_mm_load_sd(a+3));
     a+=4;
 
-    b0x_7x.v = _mm512_load_pd( (double *) b );
-    b8x_15x.v = _mm512_load_pd( (double *) (b+8) );
-    b16x_23x.v = _mm512_load_pd( (double *) (b+16) );
-    b24x_31x.v = _mm512_load_pd( (double *) (b+24) );
+    b0x_7x.v = _mm512_load_ps( (float *) b );
+    b8x_15x.v = _mm512_load_ps( (float *) (b+8) );
+    b16x_23x.v = _mm512_load_ps( (float *) (b+16) );
+    b24x_31x.v = _mm512_load_ps( (float *) (b+24) );
     b+=32;
 
-    c0000_0007.v = _mm512_fmadd_pd(ax0.v, b0x_7x.v, c0000_0007.v);
-    c0100_0107.v = _mm512_fmadd_pd(ax1.v, b0x_7x.v, c0100_0107.v);
-    c0200_0207.v = _mm512_fmadd_pd(ax2.v, b0x_7x.v, c0200_0207.v);
-    c0300_0307.v = _mm512_fmadd_pd(ax3.v, b0x_7x.v, c0300_0307.v);
+    c0000_0007.v = _mm512_fmadd_ps(ax0.v, b0x_7x.v, c0000_0007.v);
+    c0100_0107.v = _mm512_fmadd_ps(ax1.v, b0x_7x.v, c0100_0107.v);
+    c0200_0207.v = _mm512_fmadd_ps(ax2.v, b0x_7x.v, c0200_0207.v);
+    c0300_0307.v = _mm512_fmadd_ps(ax3.v, b0x_7x.v, c0300_0307.v);
 
-    c0008_0015.v = _mm512_fmadd_pd(ax0.v, b8x_15x.v, c0008_0015.v);
-    c0108_0115.v = _mm512_fmadd_pd(ax1.v, b8x_15x.v, c0108_0115.v);
-    c0208_0215.v = _mm512_fmadd_pd(ax2.v, b8x_15x.v, c0208_0215.v);
-    c0308_0315.v = _mm512_fmadd_pd(ax3.v, b8x_15x.v, c0308_0315.v);
+    c0008_0015.v = _mm512_fmadd_ps(ax0.v, b8x_15x.v, c0008_0015.v);
+    c0108_0115.v = _mm512_fmadd_ps(ax1.v, b8x_15x.v, c0108_0115.v);
+    c0208_0215.v = _mm512_fmadd_ps(ax2.v, b8x_15x.v, c0208_0215.v);
+    c0308_0315.v = _mm512_fmadd_ps(ax3.v, b8x_15x.v, c0308_0315.v);
 
-    c0016_0023.v = _mm512_fmadd_pd(ax0.v, b16x_23x.v, c0016_0023.v);
-    c0116_0123.v = _mm512_fmadd_pd(ax1.v, b16x_23x.v, c0116_0123.v);
-    c0216_0223.v = _mm512_fmadd_pd(ax2.v, b16x_23x.v, c0216_0223.v);
-    c0316_0323.v = _mm512_fmadd_pd(ax3.v, b16x_23x.v, c0316_0323.v);
+    c0016_0023.v = _mm512_fmadd_ps(ax0.v, b16x_23x.v, c0016_0023.v);
+    c0116_0123.v = _mm512_fmadd_ps(ax1.v, b16x_23x.v, c0116_0123.v);
+    c0216_0223.v = _mm512_fmadd_ps(ax2.v, b16x_23x.v, c0216_0223.v);
+    c0316_0323.v = _mm512_fmadd_ps(ax3.v, b16x_23x.v, c0316_0323.v);
 
-    c0024_0031.v = _mm512_fmadd_pd(ax0.v, b24x_31x.v, c0024_0031.v);
-    c0124_0131.v = _mm512_fmadd_pd(ax1.v, b24x_31x.v, c0124_0131.v);
-    c0224_0231.v = _mm512_fmadd_pd(ax2.v, b24x_31x.v, c0224_0231.v);
-    c0324_0331.v = _mm512_fmadd_pd(ax3.v, b24x_31x.v, c0324_0331.v);    
+    c0024_0031.v = _mm512_fmadd_ps(ax0.v, b24x_31x.v, c0024_0031.v);
+    c0124_0131.v = _mm512_fmadd_ps(ax1.v, b24x_31x.v, c0124_0131.v);
+    c0224_0231.v = _mm512_fmadd_ps(ax2.v, b24x_31x.v, c0224_0231.v);
+    c0324_0331.v = _mm512_fmadd_ps(ax3.v, b24x_31x.v, c0324_0331.v);    
   }
 
   C( 0, 0 ) += c0000_0007.d[0];  C( 0, 1 ) += c0000_0007.d[1];  

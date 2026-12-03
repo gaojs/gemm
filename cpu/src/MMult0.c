@@ -4,9 +4,9 @@
 #define C(i,j) c[ (i)*ldc + (j) ]
 
 /* Routine for computing C = A * B + C */
-void MY_MMult( int m, int n, int k, double *a, int lda, 
-                                    double *b, int ldb,
-                                    double *c, int ldc )
+void MY_MMult( int m, int n, int k, float *a, int lda, 
+                                    float *b, int ldb,
+                                    float *c, int ldc )
 {
   for (int i=0; i<m; i++ ){ /* Loop over the rows of C */
     for (int j=0; j<n; j++ ){ /* Loop over the columns of C */

@@ -4,11 +4,11 @@
 #define C(i,j) c[ (i)*ldc + (j) ]
 
 /* Routine for computing C = A * B + C */
-void AddDot1x4( int k, double *a, int lda,  double *b, int ldb, double *c, int ldc );
+void AddDot1x4( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc );
 
-void MY_MMult( int m, int n, int k, double *a, int lda, 
-                                    double *b, int ldb,
-                                    double *c, int ldc )
+void MY_MMult( int m, int n, int k, float *a, int lda, 
+                                    float *b, int ldb,
+                                    float *c, int ldc )
 {
   for (int i=0; i<m; i+=1 ){ /* Loop over the rows of C */
     for (int j=0; j<n; j+=4 ){ /* Loop over the columns of C, unrolled by 4 */
@@ -19,7 +19,7 @@ void MY_MMult( int m, int n, int k, double *a, int lda,
   }
 }
 
-void AddDot1x4( int k, double *a, int lda,  double *b, int ldb, double *c, int ldc )
+void AddDot1x4( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
   /* So, this routine computes four elements of C: 
 

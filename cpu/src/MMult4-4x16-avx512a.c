@@ -14,15 +14,15 @@
 #define min( i, j ) ( (i)<(j) ? (i): (j) )
 
 /* Routine for computing C = A * B + C */
-void AddDot4x16( int k, double *a, int lda,  double *b, int ldb, double *c, int ldc );
-void InnerKernel( int m, int n, int k, double *a, int lda, 
-    double *b, int ldb, double *c, int ldc, int first_time );
-void PackMatrixA( int, double *, int, double * );
-void PackMatrixB( int, int, double *, int, double * );
+void AddDot4x16( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc );
+void InnerKernel( int m, int n, int k, float *a, int lda, 
+    float *b, int ldb, float *c, int ldc, int first_time );
+void PackMatrixA( int, float *, int, float * );
+void PackMatrixB( int, int, float *, int, float * );
 
-void MY_MMult( int m, int n, int k, double *a, int lda, 
-                                    double *b, int ldb,
-                                    double *c, int ldc )
+void MY_MMult( int m, int n, int k, float *a, int lda, 
+                                    float *b, int ldb,
+                                    float *c, int ldc )
 {
   /* This time, we compute a m x nc block of C by a call to the InnerKernel */
   for (int p=0; p<k; p+=kc ){
@@ -34,25 +34,25 @@ void MY_MMult( int m, int n, int k, double *a, int lda,
   }
 }
 
-void InnerKernel( int m, int n, int k, double *a, int lda, 
-                                       double *b, int ldb,
-                                       double *c, int ldc, int first_time )
+void InnerKernel( int m, int n, int k, float *a, int lda, 
+                                       float *b, int ldb,
+                                       float *c, int ldc, int first_time )
 {
-  static double *packedA = NULL; // ¾²Ì¬Ö¸Õë£¬¶¯Ì¬·ÖÅä
+  static float *packedA = NULL; // ï¿½ï¿½Ì¬Ö¸ï¿½ë£¬ï¿½ï¿½Ì¬ï¿½ï¿½ï¿½ï¿½
   static int max_packedA_size = 0;
-  // ¶¯Ì¬·ÖÅä64×Ö½Ú¶ÔÆëµÄpackedB£¨Ö±½ÓÓÃaligned_alloc£¬²»·â×°º¯Êý£©
+  // ï¿½ï¿½Ì¬ï¿½ï¿½ï¿½ï¿½64ï¿½Ö½Ú¶ï¿½ï¿½ï¿½ï¿½packedBï¿½ï¿½Ö±ï¿½ï¿½ï¿½ï¿½aligned_allocï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
-  // ³õÊ¼»¯packedA£¨Ê×´Îµ÷ÓÃ»òÐèÒªÀ©ÈÝÊ±£©
+  // ï¿½ï¿½Ê¼ï¿½ï¿½packedAï¿½ï¿½ï¿½×´Îµï¿½ï¿½Ã»ï¿½ï¿½ï¿½Òªï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
   if (first_time) {
-    int required_size = m * k * sizeof(double);
+    int required_size = m * k * sizeof(float);
     if (packedA == NULL || required_size > max_packedA_size) {
-      if (packedA != NULL) free(packedA); // ÊÍ·Å¾ÉÄÚ´æ
-      packedA = (double*)aligned_alloc(64, required_size);  // 64×Ö½Ú¶ÔÆë
+      if (packedA != NULL) free(packedA); // ï¿½Í·Å¾ï¿½ï¿½Ú´ï¿½
+      packedA = (float*)aligned_alloc(64, required_size);  // 64ï¿½Ö½Ú¶ï¿½ï¿½ï¿½
       max_packedA_size = required_size;
     }
   }
 
-  double *packedB = (double*)aligned_alloc(64, kc * nc * sizeof(double));
+  float *packedB = (float*)aligned_alloc(64, kc * nc * sizeof(float));
   for (int i=0; i<m; i+=4 ){ /* Loop over the rows of C */  
     if(first_time)
       PackMatrixA( k, &A( i, 0 ), lda, &packedA[ i*k ] );
@@ -70,7 +70,7 @@ void InnerKernel( int m, int n, int k, double *a, int lda,
       PackMatrixB( k, remaining, &B( 0, j ), ldb, &packedB[ j*k ] );
       for (int p=0; p<k; p++) {
         for (int ii=0; ii<4; ii++) {
-          double a_val = packedA[i*k + p*4 + ii];
+          float a_val; packedA[i*k + p*4 + ii];
           for (int jj=0; jj<remaining; jj++) {
             C(i+ii, j+jj) += a_val * packedB[j*k + p*NR + jj];
           }
@@ -78,12 +78,12 @@ void InnerKernel( int m, int n, int k, double *a, int lda,
       }
     }
   }
-  free(packedB);  // ÊÍ·ÅpackedB
+  free(packedB);  // ï¿½Í·ï¿½packedB
 }
 
-void PackMatrixA( int k, double *a, int lda, double *a_to )
+void PackMatrixA( int k, float *a, int lda, float *a_to )
 {
-  double 
+  float
     *a_0i_pntr = &A( 0, 0 ), *a_1i_pntr = &A( 1, 0 ),
     *a_2i_pntr = &A( 2, 0 ), *a_3i_pntr = &A( 3, 0 );
 
@@ -95,10 +95,10 @@ void PackMatrixA( int k, double *a, int lda, double *a_to )
   }
 }
 
-void PackMatrixB( int k, int ncols, double *b, int ldb, double *b_to )
+void PackMatrixB( int k, int ncols, float *b, int ldb, float *b_to )
 {
   for(int i=0; i<k; i++){  /* loop over rows of B */
-    double *b_ji_pntr = &B( i, 0 );
+    float *b_ji_pntr = &B( i, 0 );
     for (int p=0; p<ncols; p++) {
       *(b_to + p) = *(b_ji_pntr + p);
     }
@@ -113,56 +113,56 @@ void PackMatrixB( int k, int ncols, double *b, int ldb, double *b_to )
 
 typedef union
 {
-  __m128d v;
-  double d[2];
+  __m128 v;
+  float d[2];
 } v2df_t;
 
 typedef union 
 {
-  __m256d v;
-  double d[4];
+  __m256 v;
+  float d[4];
 } v4df_t; 
 
 
-void AddDot4x16( int k, double *a, int lda,  double *b, int ldb, double *c, int ldc )
+void AddDot4x16( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
 
-  __m512d c0_0 = _mm512_setzero_pd();   
-  __m512d c1_0 = _mm512_setzero_pd();
-  __m512d c2_0 = _mm512_setzero_pd(); 
-  __m512d c3_0 = _mm512_setzero_pd();
-  __m512d c0_8 = _mm512_setzero_pd();   
-  __m512d c1_8 = _mm512_setzero_pd();
-  __m512d c2_8 = _mm512_setzero_pd(); 
-  __m512d c3_8 = _mm512_setzero_pd(); 
+  __m512 c0_0 = _mm512_setzero_ps();   
+  __m512 c1_0 = _mm512_setzero_ps();
+  __m512 c2_0 = _mm512_setzero_ps(); 
+  __m512 c3_0 = _mm512_setzero_ps();
+  __m512 c0_8 = _mm512_setzero_ps();   
+  __m512 c1_8 = _mm512_setzero_ps();
+  __m512 c2_8 = _mm512_setzero_ps(); 
+  __m512 c3_8 = _mm512_setzero_ps(); 
 
   for (int p=0; p<k; p++ ){
-    __m512d b_vec_0 = _mm512_load_pd( b );
-    __m512d b_vec_8 = _mm512_load_pd( b+8 );
+    __m512 b_vec_0 = _mm512_load_ps( b );
+    __m512 b_vec_8 = _mm512_load_ps( b+8 );
     b+=16;
 
-    __m512d a0 = _mm512_broadcastsd_pd(_mm_load_sd(a) );   /* load and duplicate */
-    __m512d a1 = _mm512_broadcastsd_pd(_mm_load_sd(a+1) );   /* load and duplicate */
-    __m512d a2 = _mm512_broadcastsd_pd(_mm_load_sd(a+2) );   /* load and duplicate */
-    __m512d a3 = _mm512_broadcastsd_pd(_mm_load_sd(a+3) );   /* load and duplicate */
+    __m512 a0 = _mm512_broadcastsd_ps(_mm_load_sd(a) );   /* load and duplicate */
+    __m512 a1 = _mm512_broadcastsd_ps(_mm_load_sd(a+1) );   /* load and duplicate */
+    __m512 a2 = _mm512_broadcastsd_ps(_mm_load_sd(a+2) );   /* load and duplicate */
+    __m512 a3 = _mm512_broadcastsd_ps(_mm_load_sd(a+3) );   /* load and duplicate */
     a+=4;
 
-    c0_0 = _mm512_fmadd_pd(b_vec_0, a0, c0_0);
-    c1_0 = _mm512_fmadd_pd(b_vec_0, a1, c1_0);
-    c2_0 = _mm512_fmadd_pd(b_vec_0, a2, c2_0);
-    c3_0 = _mm512_fmadd_pd(b_vec_0, a3, c3_0);
-    c0_8 = _mm512_fmadd_pd(b_vec_8, a0, c0_8);
-    c1_8 = _mm512_fmadd_pd(b_vec_8, a1, c1_8);
-    c2_8 = _mm512_fmadd_pd(b_vec_8, a2, c2_8);
-    c3_8 = _mm512_fmadd_pd(b_vec_8, a3, c3_8);
+    c0_0 = _mm512_fmadd_ps(b_vec_0, a0, c0_0);
+    c1_0 = _mm512_fmadd_ps(b_vec_0, a1, c1_0);
+    c2_0 = _mm512_fmadd_ps(b_vec_0, a2, c2_0);
+    c3_0 = _mm512_fmadd_ps(b_vec_0, a3, c3_0);
+    c0_8 = _mm512_fmadd_ps(b_vec_8, a0, c0_8);
+    c1_8 = _mm512_fmadd_ps(b_vec_8, a1, c1_8);
+    c2_8 = _mm512_fmadd_ps(b_vec_8, a2, c2_8);
+    c3_8 = _mm512_fmadd_ps(b_vec_8, a3, c3_8);
 
   }
-  _mm512_storeu_pd(&C(0,0), _mm512_add_pd(_mm512_loadu_pd(&C(0,0)), c0_0));
-  _mm512_storeu_pd(&C(1,0), _mm512_add_pd(_mm512_loadu_pd(&C(1,0)), c1_0));
-  _mm512_storeu_pd(&C(2,0), _mm512_add_pd(_mm512_loadu_pd(&C(2,0)), c2_0));
-  _mm512_storeu_pd(&C(3,0), _mm512_add_pd(_mm512_loadu_pd(&C(3,0)), c3_0));
-  _mm512_storeu_pd(&C(0,8), _mm512_add_pd(_mm512_loadu_pd(&C(0,8)), c0_8));
-  _mm512_storeu_pd(&C(1,8), _mm512_add_pd(_mm512_loadu_pd(&C(1,8)), c1_8));
-  _mm512_storeu_pd(&C(2,8), _mm512_add_pd(_mm512_loadu_pd(&C(2,8)), c2_8));
-  _mm512_storeu_pd(&C(3,8), _mm512_add_pd(_mm512_loadu_pd(&C(3,8)), c3_8));
+  _mm512_storeu_ps(&C(0,0), _mm512_add_ps(_mm512_loadu_ps(&C(0,0)), c0_0));
+  _mm512_storeu_ps(&C(1,0), _mm512_add_ps(_mm512_loadu_ps(&C(1,0)), c1_0));
+  _mm512_storeu_ps(&C(2,0), _mm512_add_ps(_mm512_loadu_ps(&C(2,0)), c2_0));
+  _mm512_storeu_ps(&C(3,0), _mm512_add_ps(_mm512_loadu_ps(&C(3,0)), c3_0));
+  _mm512_storeu_ps(&C(0,8), _mm512_add_ps(_mm512_loadu_ps(&C(0,8)), c0_8));
+  _mm512_storeu_ps(&C(1,8), _mm512_add_ps(_mm512_loadu_ps(&C(1,8)), c1_8));
+  _mm512_storeu_ps(&C(2,8), _mm512_add_ps(_mm512_loadu_ps(&C(2,8)), c2_8));
+  _mm512_storeu_ps(&C(3,8), _mm512_add_ps(_mm512_loadu_ps(&C(3,8)), c3_8));
 }

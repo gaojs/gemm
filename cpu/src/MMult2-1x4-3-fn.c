@@ -4,12 +4,12 @@
 #define C(i,j) c[ (i)*ldc + (j) ]
 
 /* Routine for computing C = A * B + C */
-void AddDot( int k, double *x,  double *y, int incy, double *gamma );
-void AddDot1x4( int k, double *a, int lda,  double *b, int ldb, double *c, int ldc );
+void AddDot( int k, float *x,  float *y, int incy, float *gamma );
+void AddDot1x4( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc );
 
-void MY_MMult( int m, int n, int k, double *a, int lda, 
-                                    double *b, int ldb,
-                                    double *c, int ldc )
+void MY_MMult( int m, int n, int k, float *a, int lda, 
+                                    float *b, int ldb,
+                                    float *c, int ldc )
 {
   for (int i=0; i<m; i+=1 ){ /* Loop over the rows of C */
     for (int j=0; j<n; j+=4 ){ /* Loop over the columns of C, unrolled by 4 */
@@ -20,7 +20,7 @@ void MY_MMult( int m, int n, int k, double *a, int lda,
   }
 }
 
-void AddDot1x4( int k, double *a, int lda,  double *b, int ldb, double *c, int ldc )
+void AddDot1x4( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
   /* So, this routine computes four elements of C: 
 
@@ -42,7 +42,7 @@ void AddDot1x4( int k, double *a, int lda,  double *b, int ldb, double *c, int l
 
 /* Create macro to let Y(i) equal the ith element of y */
 #define Y(i) y[ (i)*incy ]
-void AddDot( int k, double *x,  double *y, int incy, double *gamma )
+void AddDot( int k, float *x,  float *y, int incy, float *gamma )
 {
   /* compute gamma := x' * y + gamma with vectors x and y of length n.
      Here x starts at location x and has (implicit) stride of 1 and 

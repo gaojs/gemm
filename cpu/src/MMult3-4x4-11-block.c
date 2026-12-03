@@ -10,13 +10,13 @@
 #define min( i, j ) ( (i)<(j) ? (i): (j) )
 
 /* Routine for computing C = A * B + C */
-void AddDot4x4( int, double *, int, double *, int, double *, int );
-void InnerKernel( int m, int n, int k, double *a, int lda, 
-    double *b, int ldb, double *c, int ldc );
+void AddDot4x4( int, float *, int, float *, int, float *, int );
+void InnerKernel( int m, int n, int k, float *a, int lda, 
+    float *b, int ldb, float *c, int ldc );
 
-void MY_MMult( int m, int n, int k, double *a, int lda, 
-                                    double *b, int ldb,
-                                    double *c, int ldc )
+void MY_MMult( int m, int n, int k, float *a, int lda, 
+                                    float *b, int ldb,
+                                    float *c, int ldc )
 {
   /* This time, we compute a m x nc block of C by a call to the InnerKernel */
   for (int p=0; p<k; p+=kc ){
@@ -28,9 +28,9 @@ void MY_MMult( int m, int n, int k, double *a, int lda,
   }
 }
 
-void InnerKernel( int m, int n, int k, double *a, int lda, 
-                                       double *b, int ldb,
-                                       double *c, int ldc )
+void InnerKernel( int m, int n, int k, float *a, int lda, 
+                                       float *b, int ldb,
+                                       float *c, int ldc )
 {
   for (int i=0; i<m; i+=4 ){ /* Loop over the rows of C */
     for (int j=0; j<n; j+=4 ){ /* Loop over the columns of C, unrolled by 4 */
@@ -46,11 +46,11 @@ void InnerKernel( int m, int n, int k, double *a, int lda,
 
 typedef union
 {
-  __m128d v;
-  double d[2];
+  __m128 v;
+  float d[2];
 } v2df_t;
 
-void AddDot4x4( int k, double *a, int lda,  double *b, int ldb, double *c, int ldc )
+void AddDot4x4( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
   /* So, this routine computes a 4x4 block of matrix A
 
@@ -80,7 +80,7 @@ void AddDot4x4( int k, double *a, int lda,  double *b, int ldb, double *c, int l
     a_0p_vreg, a_1p_vreg, a_2p_vreg, a_3p_vreg,
     b_p0_b_p1_vreg, b_p2_b_p3_vreg; 
 
-  double 
+  float
     /* Point to the current elements in the four columns of A */
     *a_0p_pntr, *a_1p_pntr, *a_2p_pntr, *a_3p_pntr; 
     
@@ -89,23 +89,23 @@ void AddDot4x4( int k, double *a, int lda,  double *b, int ldb, double *c, int l
   a_2p_pntr = &A( 2, 0 );
   a_3p_pntr = &A( 3, 0 );
 
-  c_00_c_01_vreg.v = _mm_setzero_pd();
-  c_02_c_03_vreg.v = _mm_setzero_pd();
-  c_10_c_11_vreg.v = _mm_setzero_pd();
-  c_12_c_13_vreg.v = _mm_setzero_pd();
-  c_20_c_21_vreg.v = _mm_setzero_pd();
-  c_22_c_23_vreg.v = _mm_setzero_pd();
-  c_30_c_31_vreg.v = _mm_setzero_pd();
-  c_32_c_33_vreg.v = _mm_setzero_pd();
+  c_00_c_01_vreg.v = _mm_setzero_ps();
+  c_02_c_03_vreg.v = _mm_setzero_ps();
+  c_10_c_11_vreg.v = _mm_setzero_ps();
+  c_12_c_13_vreg.v = _mm_setzero_ps();
+  c_20_c_21_vreg.v = _mm_setzero_ps();
+  c_22_c_23_vreg.v = _mm_setzero_ps();
+  c_30_c_31_vreg.v = _mm_setzero_ps();
+  c_32_c_33_vreg.v = _mm_setzero_ps();
 
   for (int p=0; p<k; p++ ){
-    a_0p_vreg.v = _mm_loaddup_pd( (double *) a_0p_pntr++ );   /* load and duplicate */
-    a_1p_vreg.v = _mm_loaddup_pd( (double *) a_1p_pntr++ );   /* load and duplicate */
-    a_2p_vreg.v = _mm_loaddup_pd( (double *) a_2p_pntr++ );   /* load and duplicate */
-    a_3p_vreg.v = _mm_loaddup_pd( (double *) a_3p_pntr++ );   /* load and duplicate */
+    a_0p_vreg.v = _mm_set1_ps(*(float *)a_0p_pntr++ );   /* load and duplicate */
+    a_1p_vreg.v = _mm_set1_ps(*(float *)a_1p_pntr++ );   /* load and duplicate */
+    a_2p_vreg.v = _mm_set1_ps(*(float *)a_2p_pntr++ );   /* load and duplicate */
+    a_3p_vreg.v = _mm_set1_ps(*(float *)a_3p_pntr++ );   /* load and duplicate */
 
-    b_p0_b_p1_vreg.v = _mm_load_pd( (double *) &B( p, 0 ) );
-    b_p2_b_p3_vreg.v = _mm_load_pd( (double *) &B( p, 2 ) );
+    b_p0_b_p1_vreg.v = _mm_loadu_ps( (float *) &B( p, 0 ) );
+    b_p2_b_p3_vreg.v = _mm_loadu_ps( (float *) &B( p, 2 ) );
     /* First row and second rows */
     c_00_c_01_vreg.v += a_0p_vreg.v * b_p0_b_p1_vreg.v;
     c_02_c_03_vreg.v += a_0p_vreg.v * b_p2_b_p3_vreg.v;
