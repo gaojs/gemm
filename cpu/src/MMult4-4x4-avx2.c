@@ -80,56 +80,36 @@ void PackMatrixB( int k, float *b, int ldb, float *b_to )
 
 #include <immintrin.h>
 
-typedef union
-{
-  __m128 v;
-  float d[2];
-} v2df_t;
-
-typedef union 
-{
-  __m256 v;
-  float d[4];
-} v4df_t; 
-
 void AddDot4x4( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
-  v4df_t
+  __m128
     c_00_c_03_vreg, c_10_c_13_vreg, c_20_c_23_vreg, c_30_c_33_vreg,
     b_p0_b_p3_vreg,
-    a_0p_vreg, a_1p_vreg, a_2p_vreg, a_3p_vreg; 
+    a_0p_vreg, a_1p_vreg, a_2p_vreg, a_3p_vreg;
 
-  c_00_c_03_vreg.v = _mm256_setzero_ps();   
-  c_10_c_13_vreg.v = _mm256_setzero_ps();
-  c_20_c_23_vreg.v = _mm256_setzero_ps(); 
-  c_30_c_33_vreg.v = _mm256_setzero_ps(); 
+  c_00_c_03_vreg = _mm_loadu_ps( &C( 0, 0 ) );
+  c_10_c_13_vreg = _mm_loadu_ps( &C( 1, 0 ) );
+  c_20_c_23_vreg = _mm_loadu_ps( &C( 2, 0 ) );
+  c_30_c_33_vreg = _mm_loadu_ps( &C( 3, 0 ) );
 
   for (int p=0; p<k; p++ ){
-    b_p0_b_p3_vreg.v = _mm256_loadu_ps( (float *) b );
+    b_p0_b_p3_vreg = _mm_loadu_ps( (float *) b );
     b+=4;
 
-    a_0p_vreg.v = _mm256_set1_ps(*(float *)a );   /* load and duplicate */
-    a_1p_vreg.v = _mm256_set1_ps(*(float *)(a+1));   /* load and duplicate */
-    a_2p_vreg.v = _mm256_set1_ps(*(float *)(a+2) );   /* load and duplicate */
-    a_3p_vreg.v = _mm256_set1_ps(*(float *)(a+3) );   /* load and duplicate */
+    a_0p_vreg = _mm_set1_ps(*(float *)a );   /* load and duplicate */
+    a_1p_vreg = _mm_set1_ps(*(float *)(a+1));   /* load and duplicate */
+    a_2p_vreg = _mm_set1_ps(*(float *)(a+2) );   /* load and duplicate */
+    a_3p_vreg = _mm_set1_ps(*(float *)(a+3) );   /* load and duplicate */
     a+=4;
 
-    c_00_c_03_vreg.v += a_0p_vreg.v * b_p0_b_p3_vreg.v;
-    c_10_c_13_vreg.v += a_1p_vreg.v * b_p0_b_p3_vreg.v;
-    c_20_c_23_vreg.v += a_2p_vreg.v * b_p0_b_p3_vreg.v;
-    c_30_c_33_vreg.v += a_3p_vreg.v * b_p0_b_p3_vreg.v;
-
+    c_00_c_03_vreg = _mm_fmadd_ps( a_0p_vreg, b_p0_b_p3_vreg, c_00_c_03_vreg );
+    c_10_c_13_vreg = _mm_fmadd_ps( a_1p_vreg, b_p0_b_p3_vreg, c_10_c_13_vreg );
+    c_20_c_23_vreg = _mm_fmadd_ps( a_2p_vreg, b_p0_b_p3_vreg, c_20_c_23_vreg );
+    c_30_c_33_vreg = _mm_fmadd_ps( a_3p_vreg, b_p0_b_p3_vreg, c_30_c_33_vreg );
   }
 
-  C( 0, 0 ) += c_00_c_03_vreg.d[0];  C( 1, 0 ) += c_10_c_13_vreg.d[0];  
-  C( 2, 0 ) += c_20_c_23_vreg.d[0];  C( 3, 0 ) += c_30_c_33_vreg.d[0]; 
-
-  C( 0, 1 ) += c_00_c_03_vreg.d[1];  C( 1, 1 ) += c_10_c_13_vreg.d[1];  
-  C( 2, 1 ) += c_20_c_23_vreg.d[1];  C( 3, 1 ) += c_30_c_33_vreg.d[1]; 
-
-  C( 0, 2 ) += c_00_c_03_vreg.d[2];  C( 1, 2 ) += c_10_c_13_vreg.d[2];  
-  C( 2, 2 ) += c_20_c_23_vreg.d[2];  C( 3, 2 ) += c_30_c_33_vreg.d[2]; 
-
-  C( 0, 3 ) += c_00_c_03_vreg.d[3];  C( 1, 3 ) += c_10_c_13_vreg.d[3];  
-  C( 2, 3 ) += c_20_c_23_vreg.d[3];  C( 3, 3 ) += c_30_c_33_vreg.d[3]; 
+  _mm_storeu_ps( &C( 0, 0 ), c_00_c_03_vreg );
+  _mm_storeu_ps( &C( 1, 0 ), c_10_c_13_vreg );
+  _mm_storeu_ps( &C( 2, 0 ), c_20_c_23_vreg );
+  _mm_storeu_ps( &C( 3, 0 ), c_30_c_33_vreg );
 }

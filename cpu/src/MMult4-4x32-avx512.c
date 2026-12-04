@@ -98,8 +98,8 @@ void PackMatrixB( int k, float *b, int ldb, float *b_to )
 typedef union
 {
   __m512 v;
-  float d[8];
-} v8df_t;
+  float d[16];
+} v16sf_t;
 
 void AddDot4x32( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
@@ -123,7 +123,7 @@ void AddDot4x32( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc
      And now we use vector registers and instructions */
 
 
-  v8df_t
+  v16sf_t
     c0000_0007, c0008_0015, c0016_0023, c0024_0031,
     c0100_0107, c0108_0115, c0116_0123, c0124_0131,
     c0200_0207, c0208_0215, c0216_0223, c0224_0231,

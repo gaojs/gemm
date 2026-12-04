@@ -139,128 +139,122 @@ void PackMatrixB4( int k, float *b, int ldb, float *b_to )
 
 #include <immintrin.h>
 
-typedef union
-{
-  __m256 v;
-  float d[8];
-} v8sf_t;
-
 // AddDot4x16: 4 rows × 16 cols, 8 accumulator YMMs, 2 B-loads per k-iter
 void AddDot4x16( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
-  v8sf_t
+  __m256
     c_00_blk0, c_10_blk0, c_20_blk0, c_30_blk0,
     c_00_blk1, c_10_blk1, c_20_blk1, c_30_blk1,
     b_blk0, b_blk1,
     a_0p_vreg, a_1p_vreg, a_2p_vreg, a_3p_vreg;
 
-  c_00_blk0.v = _mm256_loadu_ps( &C( 0, 0 ) );
-  c_10_blk0.v = _mm256_loadu_ps( &C( 1, 0 ) );
-  c_20_blk0.v = _mm256_loadu_ps( &C( 2, 0 ) );
-  c_30_blk0.v = _mm256_loadu_ps( &C( 3, 0 ) );
-  c_00_blk1.v = _mm256_loadu_ps( &C( 0, 8 ) );
-  c_10_blk1.v = _mm256_loadu_ps( &C( 1, 8 ) );
-  c_20_blk1.v = _mm256_loadu_ps( &C( 2, 8 ) );
-  c_30_blk1.v = _mm256_loadu_ps( &C( 3, 8 ) );
+  c_00_blk0 = _mm256_loadu_ps( &C( 0, 0 ) );
+  c_10_blk0 = _mm256_loadu_ps( &C( 1, 0 ) );
+  c_20_blk0 = _mm256_loadu_ps( &C( 2, 0 ) );
+  c_30_blk0 = _mm256_loadu_ps( &C( 3, 0 ) );
+  c_00_blk1 = _mm256_loadu_ps( &C( 0, 8 ) );
+  c_10_blk1 = _mm256_loadu_ps( &C( 1, 8 ) );
+  c_20_blk1 = _mm256_loadu_ps( &C( 2, 8 ) );
+  c_30_blk1 = _mm256_loadu_ps( &C( 3, 8 ) );
 
   for (int p=0; p<k; p++ ){
-    b_blk0.v = _mm256_loadu_ps( (float *) b );
-    b_blk1.v = _mm256_loadu_ps( (float *) (b+8) );
+    b_blk0 = _mm256_loadu_ps( (float *) b );
+    b_blk1 = _mm256_loadu_ps( (float *) (b+8) );
     b += 16;
 
-    a_0p_vreg.v = _mm256_set1_ps( *(float *) a );
-    a_1p_vreg.v = _mm256_set1_ps( *(float *) (a+1) );
-    a_2p_vreg.v = _mm256_set1_ps( *(float *) (a+2) );
-    a_3p_vreg.v = _mm256_set1_ps( *(float *) (a+3) );
+    a_0p_vreg = _mm256_set1_ps( *(float *) a );
+    a_1p_vreg = _mm256_set1_ps( *(float *) (a+1) );
+    a_2p_vreg = _mm256_set1_ps( *(float *) (a+2) );
+    a_3p_vreg = _mm256_set1_ps( *(float *) (a+3) );
     a += 4;
 
-    c_00_blk0.v = _mm256_fmadd_ps( a_0p_vreg.v, b_blk0.v, c_00_blk0.v );
-    c_10_blk0.v = _mm256_fmadd_ps( a_1p_vreg.v, b_blk0.v, c_10_blk0.v );
-    c_20_blk0.v = _mm256_fmadd_ps( a_2p_vreg.v, b_blk0.v, c_20_blk0.v );
-    c_30_blk0.v = _mm256_fmadd_ps( a_3p_vreg.v, b_blk0.v, c_30_blk0.v );
+    c_00_blk0 = _mm256_fmadd_ps( a_0p_vreg, b_blk0, c_00_blk0 );
+    c_10_blk0 = _mm256_fmadd_ps( a_1p_vreg, b_blk0, c_10_blk0 );
+    c_20_blk0 = _mm256_fmadd_ps( a_2p_vreg, b_blk0, c_20_blk0 );
+    c_30_blk0 = _mm256_fmadd_ps( a_3p_vreg, b_blk0, c_30_blk0 );
 
-    c_00_blk1.v = _mm256_fmadd_ps( a_0p_vreg.v, b_blk1.v, c_00_blk1.v );
-    c_10_blk1.v = _mm256_fmadd_ps( a_1p_vreg.v, b_blk1.v, c_10_blk1.v );
-    c_20_blk1.v = _mm256_fmadd_ps( a_2p_vreg.v, b_blk1.v, c_20_blk1.v );
-    c_30_blk1.v = _mm256_fmadd_ps( a_3p_vreg.v, b_blk1.v, c_30_blk1.v );
+    c_00_blk1 = _mm256_fmadd_ps( a_0p_vreg, b_blk1, c_00_blk1 );
+    c_10_blk1 = _mm256_fmadd_ps( a_1p_vreg, b_blk1, c_10_blk1 );
+    c_20_blk1 = _mm256_fmadd_ps( a_2p_vreg, b_blk1, c_20_blk1 );
+    c_30_blk1 = _mm256_fmadd_ps( a_3p_vreg, b_blk1, c_30_blk1 );
   }
 
-  _mm256_storeu_ps( &C( 0, 0 ), c_00_blk0.v );
-  _mm256_storeu_ps( &C( 1, 0 ), c_10_blk0.v );
-  _mm256_storeu_ps( &C( 2, 0 ), c_20_blk0.v );
-  _mm256_storeu_ps( &C( 3, 0 ), c_30_blk0.v );
-  _mm256_storeu_ps( &C( 0, 8 ), c_00_blk1.v );
-  _mm256_storeu_ps( &C( 1, 8 ), c_10_blk1.v );
-  _mm256_storeu_ps( &C( 2, 8 ), c_20_blk1.v );
-  _mm256_storeu_ps( &C( 3, 8 ), c_30_blk1.v );
+  _mm256_storeu_ps( &C( 0, 0 ), c_00_blk0 );
+  _mm256_storeu_ps( &C( 1, 0 ), c_10_blk0 );
+  _mm256_storeu_ps( &C( 2, 0 ), c_20_blk0 );
+  _mm256_storeu_ps( &C( 3, 0 ), c_30_blk0 );
+  _mm256_storeu_ps( &C( 0, 8 ), c_00_blk1 );
+  _mm256_storeu_ps( &C( 1, 8 ), c_10_blk1 );
+  _mm256_storeu_ps( &C( 2, 8 ), c_20_blk1 );
+  _mm256_storeu_ps( &C( 3, 8 ), c_30_blk1 );
 }
 
 // AddDot4x8: 4 rows × 8 cols (remainder fallback)
 void AddDot4x8( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
-  v8sf_t
+  __m256
     c_00_c_07, c_10_c_17, c_20_c_27, c_30_c_37,
     b_vreg,
     a_0p_vreg, a_1p_vreg, a_2p_vreg, a_3p_vreg;
 
-  c_00_c_07.v = _mm256_loadu_ps( &C( 0, 0 ) );
-  c_10_c_17.v = _mm256_loadu_ps( &C( 1, 0 ) );
-  c_20_c_27.v = _mm256_loadu_ps( &C( 2, 0 ) );
-  c_30_c_37.v = _mm256_loadu_ps( &C( 3, 0 ) );
+  c_00_c_07 = _mm256_loadu_ps( &C( 0, 0 ) );
+  c_10_c_17 = _mm256_loadu_ps( &C( 1, 0 ) );
+  c_20_c_27 = _mm256_loadu_ps( &C( 2, 0 ) );
+  c_30_c_37 = _mm256_loadu_ps( &C( 3, 0 ) );
 
   for (int p=0; p<k; p++ ){
-    b_vreg.v = _mm256_loadu_ps( (float *) b );
+    b_vreg = _mm256_loadu_ps( (float *) b );
     b += 16;  // packed stride
 
-    a_0p_vreg.v = _mm256_set1_ps( *(float *) a );
-    a_1p_vreg.v = _mm256_set1_ps( *(float *) (a+1) );
-    a_2p_vreg.v = _mm256_set1_ps( *(float *) (a+2) );
-    a_3p_vreg.v = _mm256_set1_ps( *(float *) (a+3) );
+    a_0p_vreg = _mm256_set1_ps( *(float *) a );
+    a_1p_vreg = _mm256_set1_ps( *(float *) (a+1) );
+    a_2p_vreg = _mm256_set1_ps( *(float *) (a+2) );
+    a_3p_vreg = _mm256_set1_ps( *(float *) (a+3) );
     a += 4;
 
-    c_00_c_07.v = _mm256_fmadd_ps( a_0p_vreg.v, b_vreg.v, c_00_c_07.v );
-    c_10_c_17.v = _mm256_fmadd_ps( a_1p_vreg.v, b_vreg.v, c_10_c_17.v );
-    c_20_c_27.v = _mm256_fmadd_ps( a_2p_vreg.v, b_vreg.v, c_20_c_27.v );
-    c_30_c_37.v = _mm256_fmadd_ps( a_3p_vreg.v, b_vreg.v, c_30_c_37.v );
+    c_00_c_07 = _mm256_fmadd_ps( a_0p_vreg, b_vreg, c_00_c_07 );
+    c_10_c_17 = _mm256_fmadd_ps( a_1p_vreg, b_vreg, c_10_c_17 );
+    c_20_c_27 = _mm256_fmadd_ps( a_2p_vreg, b_vreg, c_20_c_27 );
+    c_30_c_37 = _mm256_fmadd_ps( a_3p_vreg, b_vreg, c_30_c_37 );
   }
 
-  _mm256_storeu_ps( &C( 0, 0 ), c_00_c_07.v );
-  _mm256_storeu_ps( &C( 1, 0 ), c_10_c_17.v );
-  _mm256_storeu_ps( &C( 2, 0 ), c_20_c_27.v );
-  _mm256_storeu_ps( &C( 3, 0 ), c_30_c_37.v );
+  _mm256_storeu_ps( &C( 0, 0 ), c_00_c_07 );
+  _mm256_storeu_ps( &C( 1, 0 ), c_10_c_17 );
+  _mm256_storeu_ps( &C( 2, 0 ), c_20_c_27 );
+  _mm256_storeu_ps( &C( 3, 0 ), c_30_c_37 );
 }
 
 // AddDot4x4: 4 rows × 4 cols (remainder fallback)
 void AddDot4x4( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
-  v8sf_t
+  __m128
     c_00, c_10, c_20, c_30,
     b_vreg,
     a_0p_vreg, a_1p_vreg, a_2p_vreg, a_3p_vreg;
 
-  c_00.v = _mm256_loadu_ps( &C( 0, 0 ) );
-  c_10.v = _mm256_loadu_ps( &C( 1, 0 ) );
-  c_20.v = _mm256_loadu_ps( &C( 2, 0 ) );
-  c_30.v = _mm256_loadu_ps( &C( 3, 0 ) );
+  c_00 = _mm_loadu_ps( &C( 0, 0 ) );
+  c_10 = _mm_loadu_ps( &C( 1, 0 ) );
+  c_20 = _mm_loadu_ps( &C( 2, 0 ) );
+  c_30 = _mm_loadu_ps( &C( 3, 0 ) );
 
   for (int p=0; p<k; p++ ){
-    b_vreg.v = _mm256_set1_ps( *(float *) b );
-    b += 4;
+    b_vreg = _mm_loadu_ps( (float *) b );
+    b += ldb;
 
-    a_0p_vreg.v = _mm256_set1_ps( *(float *) a );
-    a_1p_vreg.v = _mm256_set1_ps( *(float *) (a+1) );
-    a_2p_vreg.v = _mm256_set1_ps( *(float *) (a+2) );
-    a_3p_vreg.v = _mm256_set1_ps( *(float *) (a+3) );
+    a_0p_vreg = _mm_set1_ps( *(float *) a );
+    a_1p_vreg = _mm_set1_ps( *(float *) (a+1) );
+    a_2p_vreg = _mm_set1_ps( *(float *) (a+2) );
+    a_3p_vreg = _mm_set1_ps( *(float *) (a+3) );
     a += 4;
 
-    c_00.v = _mm256_fmadd_ps( a_0p_vreg.v, b_vreg.v, c_00.v );
-    c_10.v = _mm256_fmadd_ps( a_1p_vreg.v, b_vreg.v, c_10.v );
-    c_20.v = _mm256_fmadd_ps( a_2p_vreg.v, b_vreg.v, c_20.v );
-    c_30.v = _mm256_fmadd_ps( a_3p_vreg.v, b_vreg.v, c_30.v );
+    c_00 = _mm_fmadd_ps( a_0p_vreg, b_vreg, c_00 );
+    c_10 = _mm_fmadd_ps( a_1p_vreg, b_vreg, c_10 );
+    c_20 = _mm_fmadd_ps( a_2p_vreg, b_vreg, c_20 );
+    c_30 = _mm_fmadd_ps( a_3p_vreg, b_vreg, c_30 );
   }
 
-  _mm256_storeu_ps( &C( 0, 0 ), c_00.v );
-  _mm256_storeu_ps( &C( 1, 0 ), c_10.v );
-  _mm256_storeu_ps( &C( 2, 0 ), c_20.v );
-  _mm256_storeu_ps( &C( 3, 0 ), c_30.v );
+  _mm_storeu_ps( &C( 0, 0 ), c_00 );
+  _mm_storeu_ps( &C( 1, 0 ), c_10 );
+  _mm_storeu_ps( &C( 2, 0 ), c_20 );
+  _mm_storeu_ps( &C( 3, 0 ), c_30 );
 }

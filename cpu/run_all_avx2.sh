@@ -13,14 +13,14 @@ cd "$SCRIPT_DIR"
 BASELINE="MMult0"
 RESULTS_DIR="./ae7"
 
-# Python 解释器：项目 .venv（已安装 matplotlib/numpy）
-PYTHON="/home/hill/gemm/.venv/bin/python"
+# Python 解释器：优先使用环境变量 PYTHON，否则用系统 python3（需 matplotlib/numpy）
+PYTHON="${PYTHON:-python3}"
 
-# AMD EPYC 7H12 theoretical peak parameters (AVX2 only)
-#   2 FMA units x 4 double x 2 ops = 16 FLOPs/cycle
+# AMD EPYC 7H12 theoretical peak parameters (AVX2 only, FP32)
+#   2 FMA units x 8 float x 2 ops = 32 FLOPs/cycle
 #   Max boost: 3.3 GHz
-#   Single-core peak: 16 x 3.3 = 52.8 GFLOPS
-export NFLOPS_PER_CYCLE=16
+#   Single-core peak: 32 x 3.3 = 105.6 GFLOPS
+export NFLOPS_PER_CYCLE=32
 export NPROCESSORS=1
 export GHZ_OF_PROCESSOR=3.3
 
@@ -31,6 +31,7 @@ mkdir -p "$RESULTS_DIR"
 
 # Versions to test (SSE + AVX + AVX2; NO AVX-512 since AMD EPYC 7H12 doesn't support it)
 VERSIONS_SSE=(
+    "MMult0"
     "MMult1-fn"
     "MMult2-1x4-2"
     "MMult2-1x4-3-fn"
@@ -57,6 +58,9 @@ VERSIONS_SSE=(
 VERSIONS_AVX2=(
     "MMult4-4x4-avx2"
     "MMult4-4x8-avx2"
+    "MMult4-4x16-avx2"
+    "MMult4-4x32-avx2"
+    "MMult4-8x8-avx2"
 )
 
 # Helper: run one version (skip if already done and not forced)
@@ -88,7 +92,7 @@ run_version() {
 
 echo "========================================"
 echo "  Environment: AMD EPYC 7H12 (AVX2 only)"
-echo "  Theoretical peak: 52.8 GFLOPS (single core)"
+echo "  Theoretical peak: 105.6 GFLOPS (single core, FP32)"
 echo "  Results directory: $RESULTS_DIR"
 echo "  Resume mode: $([ $FORCE -eq 0 ] && echo 'ON (skip done)' || echo 'OFF (force all)')"
 echo "========================================"
@@ -111,10 +115,10 @@ echo ""
 echo "========================================"
 echo "  Generating AVX2 versions comparison plot"
 echo "========================================"
-if [ -f "$RESULTS_DIR/output_MMult4-4x4-avx2.m" ] && [ -f "$RESULTS_DIR/output_MMult4-4x8-avx2.m" ]; then
+if [ -f "$RESULTS_DIR/output_MMult4-4x8-avx2.m" ] && [ -f "$RESULTS_DIR/output_MMult4-4x16-avx2.m" ]; then
     $PYTHON PlotAll.py \
-        "$RESULTS_DIR/output_MMult4-4x4-avx2.m" \
         "$RESULTS_DIR/output_MMult4-4x8-avx2.m" \
+        "$RESULTS_DIR/output_MMult4-4x16-avx2.m" \
         "$RESULTS_DIR/compare_avx2_versions.png"
 else
     echo "  [SKIP] AVX2 .m files not found, skip plot"
@@ -123,27 +127,13 @@ fi
 # --- Step 5: Generate summary plot (baseline vs AVX2 best) ---
 echo ""
 echo "========================================"
-echo "  Generating summary: MMult0 vs MMult4-4x8-avx2"
+echo "  Generating summary: MMult0 vs MMult4-4x16-avx2"
 echo "========================================"
-if [ -f "$RESULTS_DIR/output_${BASELINE}.m" ] && [ -f "$RESULTS_DIR/output_MMult4-4x8-avx2.m" ]; then
+if [ -f "$RESULTS_DIR/output_${BASELINE}.m" ] && [ -f "$RESULTS_DIR/output_MMult4-4x16-avx2.m" ]; then
     $PYTHON PlotAll.py \
         "$RESULTS_DIR/output_${BASELINE}.m" \
-        "$RESULTS_DIR/output_MMult4-4x8-avx2.m" \
+        "$RESULTS_DIR/output_MMult4-4x16-avx2.m" \
         "$RESULTS_DIR/compare_baseline_vs_avx2_best.png"
-else
-    echo "  [SKIP] Required .m files not found, skip plot"
-fi
-
-# --- Step 6: Generate optimization progression summary plot ---
-echo ""
-echo "========================================"
-echo "  Generating progression: MMult1-fn vs MMult4-4x8-avx2"
-echo "========================================"
-if [ -f "$RESULTS_DIR/output_MMult1-fn.m" ] && [ -f "$RESULTS_DIR/output_MMult4-4x8-avx2.m" ]; then
-    $PYTHON PlotAll.py \
-        "$RESULTS_DIR/output_MMult1-fn.m" \
-        "$RESULTS_DIR/output_MMult4-4x8-avx2.m" \
-        "$RESULTS_DIR/compare_progression_mmult1_to_avx2_best.png"
 else
     echo "  [SKIP] Required .m files not found, skip plot"
 fi

@@ -96,22 +96,8 @@ void PackMatrixB( int k, int ncols, float *b, int ldb, float *b_to )
 
 #include <immintrin.h>
 
-typedef union
-{
-  __m128 v;
-  float d[2];
-} v2df_t;
-
-typedef union 
-{
-  __m256 v;
-  float d[4];
-} v4df_t; 
-
-
 void AddDot8x4( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
-
   __m512 c0 = _mm512_setzero_ps();   
   __m512 c1 = _mm512_setzero_ps();
   __m512 c2 = _mm512_setzero_ps(); 
@@ -121,10 +107,10 @@ void AddDot8x4( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc 
     __m512 b_vec = _mm512_loadu_ps( b );
     b+=NR;
 
-    __m512 a0 = _mm512_broadcastsd_ps(_mm_load_sd(a) );   /* load and duplicate */
-    __m512 a1 = _mm512_broadcastsd_ps(_mm_load_sd(a+1) );   /* load and duplicate */
-    __m512 a2 = _mm512_broadcastsd_ps(_mm_load_sd(a+2) );   /* load and duplicate */
-    __m512 a3 = _mm512_broadcastsd_ps(_mm_load_sd(a+3) );   /* load and duplicate */
+    __m512 a0 = _mm512_set1_ps(*(float *)a );   /* load and duplicate */
+    __m512 a1 = _mm512_set1_ps(*(float *)(a+1) );   /* load and duplicate */
+    __m512 a2 = _mm512_set1_ps(*(float *)(a+2) );   /* load and duplicate */
+    __m512 a3 = _mm512_set1_ps(*(float *)(a+3) );   /* load and duplicate */
     a+=4;
 
     c0 = _mm512_fmadd_ps(b_vec, a0, c0);

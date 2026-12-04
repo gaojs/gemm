@@ -133,19 +133,6 @@ void PackMatrixB( int k, int ncols, float *b, int ldb, float *b_to )
 
 #include <immintrin.h>
 
-typedef union
-{
-  __m128 v;
-  float d[2];
-} v2df_t;
-
-typedef union 
-{
-  __m256 v;
-  float d[4];
-} v4df_t; 
-
-
 void AddDot8x8( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc )
 {
 
@@ -162,14 +149,14 @@ void AddDot8x8( int k, float *a, int lda,  float *b, int ldb, float *c, int ldc 
     __m512 b_vec = _mm512_loadu_ps( b );
     b+=NR;
 
-    __m512 a0 = _mm512_broadcastsd_ps(_mm_load_sd(a) );
-    __m512 a1 = _mm512_broadcastsd_ps(_mm_load_sd(a+1) );
-    __m512 a2 = _mm512_broadcastsd_ps(_mm_load_sd(a+2) );
-    __m512 a3 = _mm512_broadcastsd_ps(_mm_load_sd(a+3) );
-    __m512 a4 = _mm512_broadcastsd_ps(_mm_load_sd(a+4) );
-    __m512 a5 = _mm512_broadcastsd_ps(_mm_load_sd(a+5) );
-    __m512 a6 = _mm512_broadcastsd_ps(_mm_load_sd(a+6) );
-    __m512 a7 = _mm512_broadcastsd_ps(_mm_load_sd(a+7) );
+    __m512 a0 = _mm512_set1_ps(*(float *)a );
+    __m512 a1 = _mm512_set1_ps(*(float *)(a+1) );
+    __m512 a2 = _mm512_set1_ps(*(float *)(a+2) );
+    __m512 a3 = _mm512_set1_ps(*(float *)(a+3) );
+    __m512 a4 = _mm512_set1_ps(*(float *)(a+4) );
+    __m512 a5 = _mm512_set1_ps(*(float *)(a+5) );
+    __m512 a6 = _mm512_set1_ps(*(float *)(a+6) );
+    __m512 a7 = _mm512_set1_ps(*(float *)(a+7) );
     a+=MR;
 
     c0 = _mm512_fmadd_ps(b_vec, a0, c0);
